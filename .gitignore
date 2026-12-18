@@ -2,7 +2,6 @@ node_modules/
 android/
 ios/
 www/
-assets/
 dist/
 *.keystore
 *.jks
