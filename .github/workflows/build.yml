@@ -1,0 +1,107 @@
+name: APK + Web
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Soborka APK
+    runs-on: ubuntu-latest
+    env:
+      PUBLIC_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/battery.keystore
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Android SDK 34
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Zavisimosti
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Web
+        run: npm run prepare:www
+      - name: Android project
+        run: npx cap add android
+      - name: Keystore
+        if: env.HAS_KEY == 'true'
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/battery.keystore
+      - name: Patch
+        run: node scripts/patch-android.mjs
+      - name: Icons
+        run: npm run assets
+      - name: Sync
+        run: npx cap sync android
+      - name: Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "$HAS_KEY" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+      - name: Artifact
+        run: |
+          mkdir -p dist
+          if [ "$HAS_KEY" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "dist/SocialBattery-${{ github.ref_name }}.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist/SocialBattery-debug-${{ github.ref_name }}.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SocialBattery-APK
+          path: dist/*.apk
+          retention-days: 30
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
+
+  web:
+    name: Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: www
+        run: node scripts/prepare-www.mjs
+        env:
+          PUBLIC_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'www'
+      - id: deploy
+        uses: actions/deploy-pages@v4

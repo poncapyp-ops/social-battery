@@ -1,0 +1,13 @@
+{
+  "appId": "app.socialbattery",
+  "appName": "Батарейка",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f172a",
+    "captureInput": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "social-battery",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Социальная батарейка — трекер социальной энергии",
+  "scripts": {
+    "prepare:www": "node scripts/prepare-www.mjs",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android",
+    "android:add": "npm run prepare:www && cap add android && node scripts/patch-android.mjs && npm run assets && cap sync android",
+    "sync": "npm run prepare:www && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/clipboard": "^6.0.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/haptics": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.2.0",
+    "sharp": "^0.33.5"
+  }
+}
